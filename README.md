@@ -4,7 +4,7 @@
 
 **BPM-synced LFOs accessible directly in Blender drivers via `lfo("name")`.**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-emerald.svg?style=flat-square)](https://github.com/loud-thunder/blender-lfo)
+[![Version](https://img.shields.io/badge/version-1.0.0-emerald.svg?style=flat-square)](https://github.com/loud-thunder/blender-lfo/releases/tag/v1.0.0)
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B-orange.svg?style=flat-square)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-Zero%20Deps-blue.svg?style=flat-square)](https://github.com/loud-thunder/blender-lfo)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg?style=flat-square)](blender_manifest.toml)
@@ -38,21 +38,14 @@ Animating rhythmic motion in Blender usually means hand-keyframing curves or pas
 
 ## Installation
 
-### From Extension Package (`.zip`)
+### Download from GitHub Releases (Recommended)
 
-Build the Blender Extension package from this repository:
+1. Download [`blender_lfo-1.0.0.zip`](https://github.com/loud-thunder/blender-lfo/releases/download/v1.0.0/blender_lfo-1.0.0.zip) from the [v1.0.0 release](https://github.com/loud-thunder/blender-lfo/releases/tag/v1.0.0).
+2. In Blender, open **Edit > Preferences > Get Extensions > Install from Disk**.
+3. Select `blender_lfo-1.0.0.zip` and enable **Blender LFO**.
+4. Enable **Auto Run Python Scripts** in **Edit > Preferences > Save & Load** so `lfo("name")` evaluates automatically in drivers.
 
-```bash
-blender --command extension build
-```
-
-Then install the generated `blender_lfo-1.0.0.zip` in Blender:
-
-1. Open **Edit > Preferences > Get Extensions > Install from Disk**.
-2. Select `blender_lfo-1.0.0.zip` and enable **Blender LFO**.
-3. Enable **Auto Run Python Scripts** in **Edit > Preferences > Save & Load** so `lfo("name")` evaluates automatically in drivers.
-
-### From Source (Clone)
+### Build from Source
 
 ```bash
 git clone https://github.com/loud-thunder/blender-lfo.git
@@ -60,6 +53,8 @@ cd blender-lfo
 blender --command extension validate .
 blender --command extension build
 ```
+
+Then install the generated `blender_lfo-1.0.0.zip` via **Edit > Preferences > Get Extensions > Install from Disk**.
 
 ## Quick Start
 
