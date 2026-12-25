@@ -5,11 +5,11 @@ from __future__ import annotations
 import os
 
 import bpy
-from bpy.props import StringProperty
+from bpy.props import FloatProperty, IntProperty, StringProperty
 from bpy_extras.io_utils import ImportHelper
 
 from . import bpm, driver_ns, math_engine
-from .properties import make_unique_lfo_name
+from .properties import make_unique_lfo_name, set_bpm_preserving_source
 
 
 class LFO_OT_add(bpy.types.Operator):
@@ -70,7 +70,8 @@ class LFO_OT_duplicate(bpy.types.Operator):
         dst.shape = src.shape
         dst.min_value = src.min_value
         dst.max_value = src.max_value
-        dst.beat_division = src.beat_division
+        dst.rate_value = src.rate_value
+        dst.rate_unit = src.rate_unit
         dst.phase = src.phase
         settings.active_index = len(settings.items) - 1
         driver_ns.refresh_lfo_drivers(context.scene)
@@ -123,16 +124,55 @@ class LFO_OT_analyze_mp3(bpy.types.Operator, ImportHelper):
             return {"CANCELLED"}
 
         settings = context.scene.lfo_settings
-        settings.bpm = detected_bpm
         settings.last_bpm_source = os.path.basename(filepath)
         settings.last_bpm_confidence = confidence
+        set_bpm_preserving_source(settings, detected_bpm)
         driver_ns.refresh_lfo_drivers(context.scene)
 
         self.report(
             {"INFO"},
             f"Detected {detected_bpm:.2f} BPM from {settings.last_bpm_source} "
-            f"(confidence: {confidence:.0%})",
+            f"({confidence:.0%} confidence)",
         )
+        return {"FINISHED"}
+
+
+class LFO_OT_scale_bpm(bpy.types.Operator):
+    bl_idname = "lfo.scale_bpm"
+    bl_label = "Scale BPM"
+    bl_description = "Halve or double the scene BPM (useful for octave-shifted detection)"
+    bl_options = {"REGISTER", "UNDO"}
+
+    factor: FloatProperty(name="Factor", default=1.0, min=0.1, max=10.0)
+
+    def execute(self, context):
+        settings = context.scene.lfo_settings
+        new_bpm = max(1.0, min(400.0, settings.bpm * self.factor))
+        set_bpm_preserving_source(settings, new_bpm)
+        driver_ns.refresh_lfo_drivers(context.scene)
+        return {"FINISHED"}
+
+
+class LFO_OT_set_rate_preset(bpy.types.Operator):
+    bl_idname = "lfo.set_rate_preset"
+    bl_label = "Set LFO Rate Preset"
+    bl_description = "Set the active LFO rate in the currently selected unit (Beats or Bars)"
+    bl_options = {"REGISTER", "UNDO"}
+
+    value: FloatProperty(name="Rate Value", default=1.0, min=0.0625, max=256.0)
+
+    @classmethod
+    def poll(cls, context):
+        scene = getattr(context, "scene", None)
+        if scene is None:
+            return False
+        settings = scene.lfo_settings
+        return 0 <= settings.active_index < len(settings.items)
+
+    def execute(self, context):
+        settings = context.scene.lfo_settings
+        item = settings.items[settings.active_index]
+        item.rate_value = self.value
         return {"FINISHED"}
 
 
@@ -143,6 +183,7 @@ class LFO_OT_apply_driver(bpy.types.Operator):
     bl_options = {"REGISTER", "UNDO"}
 
     lfo_name: StringProperty(name="LFO Name", default="")
+    target_index: IntProperty(name="Array Index", default=-1, options={"HIDDEN"})
 
     def execute(self, context):
         if not self.lfo_name:
@@ -151,11 +192,19 @@ class LFO_OT_apply_driver(bpy.types.Operator):
 
         pointer = getattr(context, "button_pointer", None)
         prop = getattr(context, "button_prop", None)
-        index = getattr(context, "button_index", -1)
-
         if pointer is None or prop is None:
             self.report({"WARNING"}, "Right-click a drivable property to apply an LFO.")
             return {"CANCELLED"}
+
+        # Prefer the index captured when drawing the context submenu, since
+        # Blender may not preserve context.button_index inside execute().
+        index = self.target_index
+        if index < 0:
+            prop_tuple = getattr(context, "property", None)
+            if prop_tuple is not None and len(prop_tuple) >= 3:
+                index = int(prop_tuple[2])
+        if index < 0:
+            index = int(getattr(context, "button_index", -1))
 
         expr = math_engine.format_driver_expression(self.lfo_name)
         is_array = getattr(prop, "is_array", False)
@@ -189,6 +238,8 @@ CLASSES = (
     LFO_OT_duplicate,
     LFO_OT_copy_expression,
     LFO_OT_analyze_mp3,
+    LFO_OT_scale_bpm,
+    LFO_OT_set_rate_preset,
     LFO_OT_apply_driver,
 )
 

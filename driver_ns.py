@@ -46,10 +46,13 @@ def evaluate_scene_lfo(scene, item, frame: float | None = None) -> float:
     if settings is None:
         return 0.0
     time_seconds = get_scene_time_seconds(scene, frame=frame)
+    rate_unit = getattr(item, "rate_unit", "BEATS")
+    rate_value = float(getattr(item, "rate_value", 1.0))
+    beats_per_cycle = rate_value * (4.0 if rate_unit == "BARS" else 1.0)
     return math_engine.evaluate_lfo(
         time_seconds=time_seconds,
         bpm=float(settings.bpm),
-        beat_division=float(item.beat_division),
+        beat_division=beats_per_cycle,
         phase=float(item.phase),
         shape=str(item.shape),
         min_value=float(item.min_value),

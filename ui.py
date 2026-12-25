@@ -44,6 +44,23 @@ class LFO_UL_items(bpy.types.UIList):
             layout.label(text=item.name, icon=SHAPE_ICONS.get(item.shape, "DRIVER"))
 
 
+RATE_PRESETS = (
+    (0.25, "1/4"),
+    (0.5, "1/2"),
+    (1.0, "1"),
+    (2.0, "2"),
+    (4.0, "4"),
+)
+
+
+def _get_context_array_index(context) -> int:
+    """Resolve the clicked array component index from the context menu."""
+    prop_tuple = getattr(context, "property", None)
+    if prop_tuple is not None and len(prop_tuple) >= 3:
+        return int(prop_tuple[2])
+    return int(getattr(context, "button_index", -1))
+
+
 def draw_lfo_panel(layout: bpy.types.UILayout, context: bpy.types.Context) -> None:
     """Shared panel layout for both the 3D Viewport N-panel and Scene Properties."""
     scene = context.scene
@@ -61,12 +78,16 @@ def draw_lfo_panel(layout: bpy.types.UILayout, context: bpy.types.Context) -> No
     bpm_box = layout.box()
     bpm_row = bpm_box.row(align=True)
     bpm_row.prop(settings, "bpm", text="BPM")
+    half_op = bpm_row.operator("lfo.scale_bpm", text="÷2")
+    half_op.factor = 0.5
+    double_op = bpm_row.operator("lfo.scale_bpm", text="×2")
+    double_op.factor = 2.0
     bpm_row.operator("lfo.analyze_mp3", text="Analyze MP3", icon="FILE_SOUND")
 
     if settings.last_bpm_source and settings.last_bpm_source != "Manual":
         info = f"Source: {settings.last_bpm_source}"
         if settings.last_bpm_confidence > 0.0:
-            info += f" ({settings.last_bpm_confidence:.0%})"
+            info += f" ({settings.last_bpm_confidence:.0%} confidence)"
         bpm_box.label(text=info, icon="INFO")
 
     # LFO list + controls.
@@ -101,7 +122,22 @@ def draw_lfo_panel(layout: bpy.types.UILayout, context: bpy.types.Context) -> No
         range_row.prop(item, "max_value", text="Max")
 
         timing_col = box.column(align=True)
-        timing_col.prop(item, "beat_division", text="Rate")
+        rate_row = timing_col.row(align=True)
+        rate_row.prop(item, "rate_value", text="Rate")
+        unit_row = rate_row.row(align=True)
+        unit_row.prop(item, "rate_unit", expand=True)
+
+        preset_row = timing_col.row(align=True)
+        for preset_val, preset_label in RATE_PRESETS:
+            is_active = abs(item.rate_value - preset_val) < 1e-4
+            preset_op = preset_row.operator(
+                "lfo.set_rate_preset",
+                text=preset_label,
+                depress=is_active,
+            )
+            preset_op.value = preset_val
+
+        timing_col.separator(factor=0.4)
         timing_col.prop(item, "phase", text="Phase", slider=True)
 
         # Driver expression readout + copy button.
@@ -147,6 +183,7 @@ class LFO_MT_apply_driver_menu(bpy.types.Menu):
         if scene is None or not scene.lfo_settings.items:
             layout.label(text="No LFOs defined", icon="INFO")
             return
+        target_index = _get_context_array_index(context)
         for item in scene.lfo_settings.items:
             op = layout.operator(
                 "lfo.apply_driver",
@@ -154,6 +191,7 @@ class LFO_MT_apply_driver_menu(bpy.types.Menu):
                 icon=SHAPE_ICONS.get(item.shape, "DRIVER"),
             )
             op.lfo_name = item.name
+            op.target_index = target_index
 
 
 def _draw_context_menu(self, context):

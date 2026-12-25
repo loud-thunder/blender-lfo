@@ -20,14 +20,36 @@ SHAPE_ITEMS = [
     ("SQUARE", "Square", "Alternating step between min and max", "IPO_CONSTANT", 3),
 ]
 
-BEAT_DIVISION_ITEMS = [
-    ("0.25", "1/4 Beat", "Four cycles per beat", 0),
-    ("0.5", "1/2 Beat", "Two cycles per beat", 1),
-    ("1.0", "1 Beat", "One cycle per beat", 2),
-    ("2.0", "2 Beats", "One cycle every two beats", 3),
-    ("4.0", "4 Beats (1 Bar)", "One cycle per 4/4 bar", 4),
-    ("8.0", "8 Beats (2 Bars)", "One cycle every two 4/4 bars", 5),
+RATE_UNIT_ITEMS = [
+    ("BEATS", "Beats", "Measure rate in beats per cycle", 0),
+    ("BARS", "Bars", "Measure rate in 4/4 bars per cycle (1 bar = 4 beats)", 1),
 ]
+
+_is_setting_bpm_programmatically = False
+
+
+def get_beats_per_cycle(item) -> float:
+    """Return effective beats per cycle for an LFOItem."""
+    multiplier = 4.0 if item.rate_unit == "BARS" else 1.0
+    return float(item.rate_value) * multiplier
+
+
+def set_bpm_preserving_source(settings: LFOSceneSettings, new_bpm: float) -> None:
+    """Update scene BPM without resetting last_bpm_source / last_bpm_confidence."""
+    global _is_setting_bpm_programmatically
+    _is_setting_bpm_programmatically = True
+    try:
+        settings.bpm = max(1.0, min(400.0, float(new_bpm)))
+    finally:
+        _is_setting_bpm_programmatically = False
+
+
+def _on_bpm_manual_update(self, context):
+    """Reset BPM source to Manual on direct user edits and refresh drivers."""
+    if not _is_setting_bpm_programmatically:
+        self.last_bpm_source = "Manual"
+        self.last_bpm_confidence = 0.0
+    _on_lfo_update(self, context)
 
 
 def _on_lfo_update(self, context):
@@ -104,11 +126,22 @@ class LFOItem(bpy.types.PropertyGroup):
         soft_max=100.0,
         update=_on_lfo_update,
     )
-    beat_division: EnumProperty(
+    rate_value: FloatProperty(
         name="Rate",
-        description="Number of beats per single LFO cycle",
-        items=BEAT_DIVISION_ITEMS,
-        default="1.0",
+        description="Number of beats or bars per single LFO cycle",
+        default=1.0,
+        min=0.0625,
+        max=256.0,
+        soft_min=0.125,
+        soft_max=16.0,
+        precision=3,
+        update=_on_lfo_update,
+    )
+    rate_unit: EnumProperty(
+        name="Unit",
+        description="Unit for the LFO rate (1 Bar = 4 Beats)",
+        items=RATE_UNIT_ITEMS,
+        default="BEATS",
         update=_on_lfo_update,
     )
     phase: FloatProperty(
@@ -132,7 +165,7 @@ class LFOSceneSettings(bpy.types.PropertyGroup):
         soft_min=60.0,
         soft_max=200.0,
         precision=2,
-        update=_on_lfo_update,
+        update=_on_bpm_manual_update,
     )
     last_bpm_source: StringProperty(
         name="BPM Source",
