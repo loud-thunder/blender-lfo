@@ -1,6 +1,6 @@
 <div align="center">
 
-# 〰️ Blender LFO
+# Blender LFO
 
 **BPM-synced LFOs accessible directly in Blender drivers via `lfo("name")`.**
 
