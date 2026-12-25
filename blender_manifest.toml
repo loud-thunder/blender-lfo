@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "blender_lfo"
-version = "0.1.0"
+version = "1.0.0"
 name = "Blender LFO"
 tagline = "BPM-synced LFOs accessible in drivers via lfo(\"name\")"
 maintainer = "blender-lfo"
