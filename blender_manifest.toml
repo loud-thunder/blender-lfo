@@ -1,0 +1,26 @@
+schema_version = "1.0.0"
+
+id = "blender_lfo"
+version = "0.1.0"
+name = "Blender LFO"
+tagline = "BPM-synced LFOs accessible in drivers via lfo(\"name\")"
+maintainer = "blender-lfo"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
+
+[permissions]
+files = "Load MP3 audio files for automatic BPM analysis"
+
+[build]
+paths_exclude_pattern = [
+  "__pycache__/",
+  "/.git/",
+  "/tests/",
+  "/*.zip",
+  "/*.blend*",
+]
